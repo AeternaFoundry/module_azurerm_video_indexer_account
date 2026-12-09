@@ -14,6 +14,11 @@ Required:
 Optional:
     - public_network_access
     - tags
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -30,6 +35,77 @@ EOT
       storage_account_id        = string
       user_assigned_identity_id = optional(string)
     })
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        can(regex("^[0-9a-zA-Z-_]{1,60}$", v.name))
+      )
+    ])
+    error_message = "[from validate.ServicePlanName: must match ^[0-9a-zA-Z-_]{1,60}$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        length(v.resource_group_name) <= 90
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) > 90]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        !endswith(v.resource_group_name, ".")
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must not end with \".\"]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        length(v.resource_group_name) != 0
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) == 0]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        contains(["UserAssigned", "SystemAssigned", "SystemAssigned, UserAssigned"], v.identity.type)
+      )
+    ])
+    error_message = "must be one of: UserAssigned, SystemAssigned, SystemAssigned, UserAssigned"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        v.public_network_access == null || (contains(["Disabled", "Enabled"], v.public_network_access))
+      )
+    ])
+    error_message = "must be one of: Disabled, Enabled"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.video_indexer_accounts : (
+        v.tags == null || (length(v.tags) <= 50)
+      )
+    ])
+    error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  # Note: 10 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
